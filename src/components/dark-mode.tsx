@@ -8,36 +8,48 @@ function getThemeString(isDark: boolean) {
 }
 
 function checkDarkMode(): boolean {
+  if (typeof window === 'undefined' || !('localStorage' in window)) {
+    return false;
+  }
+
   return (
-    (localStorage && localStorage.theme === 'dark') ||
+    localStorage.theme === 'dark' ||
     (!('theme' in localStorage) &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
   );
 }
 
 export default function DarkMode() {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(() => checkDarkMode());
 
   const toggleMode = useCallback((): void => {
-    localStorage.theme = getThemeString(!isDark);
-    if (localStorage.theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    setIsDark((prevState) => !prevState);
-  }, [isDark]);
+    setIsDark((prev) => {
+      const next = !prev;
+      try {
+        if (typeof window !== 'undefined' && 'localStorage' in window) {
+          localStorage.theme = getThemeString(next);
+        }
+      } catch (e) {
+        // ignore storage write errors
+      }
+
+      if (next) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
-    const isDarkMode = checkDarkMode();
-    setIsDark(isDarkMode);
-
-    if (isDarkMode) {
+    if (isDark) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
-  }, []);
+  }, [isDark]);
 
   return (
     <Button
